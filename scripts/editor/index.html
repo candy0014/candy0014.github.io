@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>文章编辑器</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/editor.js" type="module"></script>
+</head>
+<body>
+  <header class="app-header">
+    <h1>文章编辑器</h1>
+    <div class="actions">
+      <button id="new" type="button">新建</button>
+      <button id="save" class="primary" type="submit" form="editor" disabled>保存</button>
+    </div>
+  </header>
+  <main class="workspace">
+    <aside class="library" aria-label="文章列表">
+      <div class="library-tools">
+        <label for="filter">文件</label>
+        <select id="filter" aria-label="文件目录">
+          <option value="all">全部</option>
+          <option value="posts">文章</option>
+          <option value="drafts">草稿</option>
+        </select>
+      </div>
+      <input id="search" type="search" placeholder="搜索标题或文件名" aria-label="搜索文章" autocomplete="off">
+      <ul id="articles"></ul>
+    </aside>
+    <section class="document" aria-label="编辑区">
+      <div class="document-header">
+        <div>
+          <h2 id="document-title">选择一篇文章</h2>
+          <p id="file-path" class="file-path"></p>
+        </div>
+        <button id="delete" class="danger" type="button" hidden>删除</button>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <form id="editor" hidden>
+        <fieldset id="editing">
+          <div class="fields card">
+            <label>文件名<input id="filename" type="text" placeholder="my-post" autocomplete="off" required></label>
+            <label id="folder-field">保存到<select id="folder"><option value="posts">文章</option><option value="drafts">草稿</option></select></label>
+          </div>
+          <details class="card front" open>
+            <summary>文件头</summary>
+            <div id="visual">
+              <div class="fields">
+                <label>标题<input id="title" type="text" required></label>
+                <label>发布时间<input id="date" type="text" placeholder="2026-12-05 09:30" required></label>
+                <label>链接名 <span class="hint">留空时，网址随文件名变化</span><input id="slug" type="text" autocomplete="off"></label>
+                <label>置顶权重<input id="pin" type="number" min="0" step="1" required></label>
+                <label class="wide">摘要<textarea id="description" rows="2"></textarea></label>
+              </div>
+              <div class="checks">
+                <label><input id="listed" type="checkbox"> 在文章列表显示</label>
+                <label><input id="publish-log" type="checkbox"> 生成「发布文章」日志</label>
+              </div>
+              <div class="front-section">
+                <div class="section-bar"><h3>分类</h3><button id="add-category" type="button">添加分类</button></div>
+                <div id="categories" class="rows"></div>
+              </div>
+              <div class="front-section">
+                <div class="section-bar"><h3>标签</h3><button id="add-tag" type="button">添加标签</button></div>
+                <div id="tags" class="rows"></div>
+              </div>
+              <div class="front-section">
+                <div class="section-bar"><h3>文章日志</h3><button id="add-log" type="button">添加日志</button></div>
+                <div id="logs" class="rows"></div>
+              </div>
+            </div>
+            <div id="raw" hidden>
+              <label for="yaml">YAML 文件头</label>
+              <textarea id="yaml" class="source" spellcheck="false" rows="8"></textarea>
+            </div>
+          </details>
+          <section class="card body">
+            <h3><label for="markdown">正文 <span class="hint">Markdown</span></label></h3>
+            <textarea id="markdown" class="source" spellcheck="false" aria-label="Markdown 正文"></textarea>
+          </section>
+        </fieldset>
+      </form>
+    </section>
+  </main>
+</body>
+</html>
