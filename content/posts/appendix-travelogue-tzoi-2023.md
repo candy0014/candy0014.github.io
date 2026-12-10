@@ -5,6 +5,7 @@ categories: [ 附录 ]
 logs:
   - date: 2026-11
     text: T4 被 ChatGPT 规约到 NPC 问题
+visibility: taxonomy
 ---
 
 **[TZOI 2023 游记（初中组）](/posts/travelogue-tzoi-2023/)**

@@ -179,16 +179,15 @@ test('metadata and tree tags preserve dates and aggregate unique posts', () => {
   const post = parsePost(`---
 title: 示例
 date: 2026-03-08T01:00:00+08:00
-listed: false
-pin: 7
+visibility: link
 tags: [工具/编辑, 工具/编辑/Markdown, 工具/终端, 工具/编辑]
 categories: [技术, 写作]
 ---
 正文`, 'sample.md')
   assert.equal(post.date, '2026-03-08')
   assert.equal(post.timestamp, Date.parse('2026-03-07T17:00:00Z'))
-  assert.equal(post.pin, 7)
-  assert.equal(post.listed, false)
+  assert.equal(post.pin, 0)
+  assert.equal(post.visibility, 'link')
   assert.deepEqual(post.categories, ['技术', '写作'])
   assert.equal(post.tags.length, 3)
   assert.equal(post.source, '正文')
@@ -207,6 +206,35 @@ categories: [技术, 写作]
   assert.doesNotMatch(article, /aria-label="上下篇"/)
   assert.doesNotMatch(article, /href="\/repo\/tags\/工具/)
   assert.doesNotMatch(article, /<script type="module"/)
+})
+
+test('visibility controls article lists, taxonomies, and pinning', () => {
+  const makePost = (visibility, fields = '') => parsePost(`---\ntitle: ${visibility}\ndate: 2025-01-01\nvisibility: ${visibility}\n${fields}---\n正文`, `${visibility}.md`)
+  const article = makePost('article', 'pin: 2\ncategories: [技术]\ntags: [博客]\n')
+  const taxonomy = makePost('taxonomy', 'categories: [技术]\ntags: [博客]\n')
+  const linkOnly = makePost('link')
+  const hidden = makePost('hidden')
+  const listed = [article, taxonomy]
+  const categories = buildTaxonomy(listed, 'categories')
+  const tags = buildTaxonomy(listed, 'tags')
+  const templates = createTemplates(config, route => `/${route}`, asset => `/${asset}`, new Set(), {})
+
+  assert.deepEqual(listed.map(post => post.visibility), ['article', 'taxonomy'])
+  assert.deepEqual(categories[0].posts, listed)
+  assert.deepEqual(tags[0].posts, listed)
+  assert.match(templates.home([article], categories, tags), /<a href="\/posts\/article\/">article<\/a>/)
+  assert.doesNotMatch(templates.home([article], categories, tags), /taxonomy<\/a>/)
+  assert.match(templates.archive(listed, categories, categories[0], [article]), /<a href="\/posts\/taxonomy\/">taxonomy<\/a>/)
+  const mainArchive = templates.archive(listed, categories, undefined, [article])
+  assert.match(mainArchive, /<ul class="post-list" data-browse-results>[\s\S]*?article<\/a>[\s\S]*?<\/ul>/)
+  assert.doesNotMatch(mainArchive.match(/<ul class="post-list" data-browse-results>([\s\S]*?)<\/ul>/)?.[1], /taxonomy<\/a>/)
+  assert.match(templates.article(linkOnly, { html: '<p>正文</p>', headings: [] }), /<meta name="robots" content="noindex" data-blog-page>/)
+  assert.doesNotMatch(templates.article(article, { html: '<p>正文</p>', headings: [] }), /<meta name="robots" content="noindex" data-blog-page>/)
+  assert.equal(hidden.visibility, 'hidden')
+  assert.throws(() => makePost('taxonomy'), /需要至少添加一个分类或标签/)
+  assert.throws(() => makePost('link', 'pin: 1\n'), /只有文章区可见的文章可以设置置顶权重/)
+  assert.throws(() => makePost('other'), /visibility 需要使用/)
+  assert.equal(parsePost('---\ntitle: 旧文章\ndate: 2025-01-01\nlisted: false\n---\n正文', 'old.md').visibility, 'link')
 })
 
 test('all article lists omit preview images from existing posts', () => {

@@ -5,7 +5,8 @@ const categories = get('categories')
 const tags = get('tags')
 const logs = get('logs')
 const markdown = get('markdown')
-const fieldIds = { title: 'title', date: 'date', slug: 'slug', summary: 'description', pin: 'pin', listed: 'listed', publishLog: 'publish-log' }
+const fieldIds = { title: 'title', date: 'date', slug: 'slug', summary: 'description', pin: 'pin', visibility: 'visibility', publishLog: 'publish-log' }
+const visibilityNames = { article: '文章区可见', taxonomy: '分类/标签可见', link: '仅通过链接进入', hidden: '无法进入' }
 let articles = []
 let current
 let dirty = false
@@ -130,7 +131,6 @@ function show(article) {
   form.hidden = !article
   saveButton.disabled = busy || !article
   get('delete').hidden = !article?.id
-  get('folder-field').hidden = Boolean(article?.id)
   get('filename').value = article?.id?.split('/').at(-1).slice(0, -3) ?? ''
   get('file-path').textContent = article?.id ? `content/${article.id}` : ''
   get('document-title').textContent = article?.fields?.title || (article?.id ? '修正文章' : article ? '新建文章' : '选择一篇文章')
@@ -154,6 +154,7 @@ function show(article) {
     if (node.type === 'checkbox') node.checked = article.fields[key]
     else node.value = article.fields[key]
   }
+  get('pin').disabled = article.fields.visibility !== 'article'
   for (const value of article.fields.categories) addCategory(value)
   for (const value of article.fields.tags) addTag(value)
   for (const entry of article.fields.logs) addLog(entry)
@@ -162,15 +163,15 @@ function show(article) {
 
 function renderList() {
   const query = get('search').value.trim().toLowerCase()
-  const folder = get('filter').value
-  const rows = articles.filter(article => (folder === 'all' || article.id.startsWith(folder + '/')) &&
+  const visibility = get('filter').value
+  const rows = articles.filter(article => (visibility === 'all' || article.visibility === visibility) &&
     `${article.title} ${article.id}`.toLowerCase().includes(query))
   get('articles').replaceChildren(...rows.map(article => {
     const item = element('li')
     const action = button('', () => openArticle(article.id))
     action.className = 'article-item'
     if (article.id === current?.id) action.setAttribute('aria-current', 'true')
-    const meta = article.invalid ? `${article.id} · 文件头需要修正` : `${article.id} · ${article.date}`
+    const meta = article.invalid ? `${article.id} · 文件头需要修正` : `${article.id} · ${article.date} · ${visibilityNames[article.visibility]}`
     action.append(element('span', article.title), element('small', meta))
     item.append(action)
     return item
@@ -209,10 +210,9 @@ async function openArticle(id) {
 
 function newArticle() {
   if (busy || !discard()) return
-  get('folder').value = 'posts'
   show({
     body: '',
-    fields: { title: '', date: today(), summary: '', slug: '', pin: 0, listed: true, publishLog: true, categories: [], tags: [], logs: [] },
+    fields: { title: '', date: today(), summary: '', slug: '', pin: 0, visibility: 'article', publishLog: true, categories: [], tags: [], logs: [] },
   })
   get('filename').focus()
 }
@@ -241,7 +241,6 @@ form.addEventListener('submit', async event => {
   const payload = { body: markdown.value, revision: current.revision, filename: get('filename').value }
   if (get('visual').hidden) payload.raw = get('yaml').value
   else payload.fields = fields()
-  if (!previousId) payload.folder = get('folder').value
   setBusy(true)
   try {
     const saved = await request(previousId ? 'PUT' : 'POST', previousId, payload)
@@ -272,6 +271,13 @@ get('delete').addEventListener('click', async () => {
 get('new').addEventListener('click', newArticle)
 get('search').addEventListener('input', renderList)
 get('filter').addEventListener('change', renderList)
+get('visibility').addEventListener('change', () => {
+  const pin = get('pin')
+  const articleVisible = get('visibility').value === 'article'
+  pin.disabled = !articleVisible
+  if (!articleVisible) pin.value = '0'
+  change()
+})
 get('add-category').addEventListener('click', () => { addCategory().focus(); change() })
 get('add-tag').addEventListener('click', () => { addTag().focus(); change() })
 get('add-log').addEventListener('click', () => { addLog().focus(); change() })

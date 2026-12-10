@@ -9,7 +9,6 @@ import { dateSource, parsePost, readFrontMatter, resolveAlias } from './content.
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const content = join(root, 'content')
-const folders = ['posts', 'drafts']
 const host = '127.0.0.1'
 const port = Number(process.env.BLOG_EDITOR_PORT ?? 4174)
 const maxBytes = 4 * 1024 * 1024
@@ -42,7 +41,7 @@ function filenameFor(value, current) {
 }
 
 async function articlePath(id) {
-  if (typeof id !== 'string' || !/^(?:posts|drafts)\/(?:[^/\\\u0000-\u001f]+\/)*[^/\\\u0000-\u001f]+\.md$/u.test(id) ||
+  if (typeof id !== 'string' || !/^posts\/(?:[^/\\\u0000-\u001f]+\/)*[^/\\\u0000-\u001f]+\.md$/u.test(id) ||
       id.split('/').some(part => part === '..' || part === '.')) {
     throw new RequestError(400, '无效的文章文件名')
   }
@@ -68,17 +67,15 @@ async function readArticle(file) {
 }
 
 async function articleIds() {
-  const entries = await Promise.all(folders.map(async folder => {
-    const dir = join(content, folder)
-    const info = await lstat(dir).catch(error => {
-      if (error.code !== 'ENOENT') throw error
-    })
-    if (!info?.isDirectory()) return []
-    return (await readdir(dir, { recursive: true, withFileTypes: true }))
-      .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
-      .map(entry => join(entry.parentPath, entry.name).slice(content.length + sep.length).split(sep).join('/'))
-  }))
-  return entries.flat().sort()
+  const dir = join(content, 'posts')
+  const info = await lstat(dir).catch(error => {
+    if (error.code !== 'ENOENT') throw error
+  })
+  if (!info?.isDirectory()) return []
+  return (await readdir(dir, { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isFile() && entry.name.endsWith('.md'))
+    .map(entry => join(entry.parentPath, entry.name).slice(content.length + sep.length).split(sep).join('/'))
+    .sort()
 }
 
 function fieldsFor({ data, yaml }) {
@@ -89,7 +86,7 @@ function fieldsFor({ data, yaml }) {
     slug: data.slug ?? '',
     summary: data.summary ?? '',
     pin: data.pin ?? 0,
-    listed: data.listed ?? true,
+    visibility: data.visibility ?? (data.listed === false ? 'link' : 'article'),
     publishLog: data.publishLog ?? true,
     categories: data.categories ?? [],
     tags: data.tags ?? [],
@@ -121,7 +118,7 @@ async function listArticles() {
     try {
       const { source } = await readArticle(await articlePath(id))
       const post = parsePost(source, id)
-      return { id, title: post.title, date: post.date, timestamp: post.timestamp }
+      return { id, title: post.title, date: post.date, timestamp: post.timestamp, visibility: post.visibility }
     } catch {
       return { id, title: basename(id, '.md'), invalid: true }
     }
@@ -166,10 +163,10 @@ function serialize(fields, body, oldSource, raw) {
   }
   const front = readFrontMatter(oldSource ?? '---\n{}\n---\n')
   const previous = oldSource === undefined
-    ? { slug: '', summary: '', pin: 0, listed: true, publishLog: true, categories: [], tags: [], logs: [] }
+    ? { slug: '', summary: '', pin: 0, visibility: 'article', publishLog: true, categories: [], tags: [], logs: [] }
     : fieldsFor(front)
   const { yaml } = front
-  const keys = ['title', 'date', 'slug', 'summary', 'pin', 'listed', 'publishLog', 'categories', 'tags', 'logs']
+  const keys = ['title', 'date', 'slug', 'summary', 'pin', 'visibility', 'publishLog', 'categories', 'tags', 'logs']
   const changed = keys.filter(key => JSON.stringify(fields[key]) !== JSON.stringify(previous[key]))
   if (oldSource !== undefined && !changed.length) {
     const header = front.header.endsWith('\n') || !markdown ? front.header : front.header + newline
@@ -203,6 +200,7 @@ function serialize(fields, body, oldSource, raw) {
       yaml.set(key, fresh)
     }
   }
+  yaml.delete('listed')
   return `${original}---${newline}${yaml.toString({ lineWidth: 0 }).replace(/\n/g, newline)}---${newline}${markdown}`
 }
 
@@ -344,15 +342,12 @@ export async function handleEditorRequest(req, res, local) {
       throw new RequestError(403, '请从本机编辑器页面提交修改')
     }
     const payload = await readJson(req)
-    if (req.method === 'POST' && !folders.includes(payload.folder)) {
-      throw new RequestError(400, '请选择文章或草稿目录')
-    }
     const operation = pendingWrite.then(async () => {
       if (req.method === 'POST') {
         const filename = filenameFor(payload.filename)
-        const directory = join(content, payload.folder)
+        const directory = join(content, 'posts')
         await mkdir(directory, { recursive: true })
-        return save(`${payload.folder}/${filename}.md`, payload, true)
+        return save(`posts/${filename}.md`, payload, true)
       }
       return req.method === 'PUT' ? save(id, payload, false) : remove(id, payload.revision)
     })

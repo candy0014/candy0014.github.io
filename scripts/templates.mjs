@@ -206,11 +206,11 @@ ${unlisted ? '<meta name="robots" content="noindex" data-blog-page>' : ''}
       <template data-browse-posts>${postRows(allPosts.filter(post => !visible.has(post)), 'h2', true)}</template>` })
   }
 
-  function archive(posts, categories, selected) {
+  function archive(posts, categories, selected, articlePosts = posts) {
     if (!categories.length) return layout({ title: '文章', active: 'posts', mainClass: 'index-page', body: `
-      <header class="page-heading page-heading-with-count"><h1>文章</h1><p>共 ${posts.length} 篇</p></header>
-      <section aria-label="文章列表">${postList(posts)}</section>` })
-    const entries = [{ name: '全部文章', route: 'posts/', posts }, ...categories]
+      <header class="page-heading page-heading-with-count"><h1>文章</h1><p>共 ${articlePosts.length} 篇</p></header>
+      <section aria-label="文章列表">${postList(articlePosts)}</section>` })
+    const entries = [{ name: '全部文章', route: 'posts/', posts: articlePosts }, ...categories]
     const views = entries.map((node, index) => ({
       route: node.route,
       title: index ? node.name : '文章',
@@ -237,7 +237,9 @@ ${unlisted ? '<meta name="robots" content="noindex" data-blog-page>' : ''}
     }
     const views = collect(nodes, [['tags/', '标签']])
     const posts = [...new Set(nodes.flatMap(node => node.posts))]
-    const recent = [...posts].sort((a, b) => b.timestamp - a.timestamp || b.pin - a.pin || a.title.localeCompare(b.title, 'zh-CN', { numeric: true })).slice(0, config.homePostCount)
+    const recent = posts.filter(post => post.visibility === 'article')
+      .sort((a, b) => b.timestamp - a.timestamp || b.pin - a.pin || a.title.localeCompare(b.title, 'zh-CN', { numeric: true }))
+      .slice(0, config.homePostCount)
     const index = { route: 'tags/', title: '标签', summary: `共 ${views.length} 个标签`, trail: [], posts: recent, recent: true }
     const view = selected ? views.find(item => item.route === selected.route) : index
     return browsePage('tags', posts, [index, ...views], view, tagDirectory(nodes, { selected }))
@@ -251,7 +253,7 @@ ${unlisted ? '<meta name="robots" content="noindex" data-blog-page>' : ''}
       const [year, month = '00', day = '00', hour = '00', minute = '00'] = entry.dateTime.match(/\d+/g)
       return `<li>${date(entry, `${year}-${month}-${day} ${hour}:${minute}`)}<div class="prose article-log-content">${entry.html}</div></li>`
     }).join('')}</ol></details>` : ''
-    return layout({ title: post.title, description: post.summary || config.description, active: 'posts', unlisted: !post.listed, mainClass: 'article-page', trail: [link('posts/', '文章')], needsKatex, body: `
+    return layout({ title: post.title, description: post.summary || config.description, active: 'posts', unlisted: post.visibility === 'link', mainClass: 'article-page', trail: [link('posts/', '文章')], needsKatex, body: `
       <div class="article-grid${outline ? ' has-toc' : ''}">
         <article class="article" aria-labelledby="article-title">
           <header class="article-heading"><div class="post-title"><h1 id="article-title">${esc(post.title)}</h1></div>${postTaxonomies(post)}${metadata(post, readTime)}${post.summary ? `<p>${esc(post.summary)}</p>` : ''}${log}</header>

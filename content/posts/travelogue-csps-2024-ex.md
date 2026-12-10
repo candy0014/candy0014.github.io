@@ -5,7 +5,7 @@ categories: [ 游记 ]
 logs:
   - date: 2024-11-12
     text: 由[原游记](/posts/travelogue-csps-2024/)迁移至此
-listed: false
+visibility: link
 ---
 把前后好多天的东西都写进去了，批话很多。嫌烦可以直接点目录。
 

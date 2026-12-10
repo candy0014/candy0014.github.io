@@ -115,16 +115,26 @@ export function parsePost(source, filename) {
   if (!/^[\p{L}\p{N}]+(?:[-_][\p{L}\p{N}]+)*$/u.test(slug)) throw new Error(`无效的文章 slug ${slug}`)
   const pin = data.pin ?? 0
   const listed = data.listed ?? true
+  const visibility = data.visibility ?? (listed ? 'article' : 'link')
   if (!Number.isSafeInteger(pin) || pin < 0) throw new Error('pin 需要使用非负整数')
   if (typeof listed !== 'boolean') throw new Error('listed 需要使用 true 或 false')
+  if (!['article', 'taxonomy', 'link', 'hidden'].includes(visibility)) {
+    throw new Error('visibility 需要使用 article、taxonomy、link 或 hidden')
+  }
+  if (visibility !== 'article' && pin !== 0) throw new Error('只有文章区可见的文章可以设置置顶权重')
   const published = parseDate(dateSource(data.date, yaml.get('date', true), yaml))
+  const categories = labels(data.categories, 'categories')
+  const tags = tagPaths(data.tags)
+  if (visibility === 'taxonomy' && !categories.length && !tags.length) {
+    throw new Error('分类/标签可见的文章需要至少添加一个分类或标签')
+  }
   return {
-    filename, title, slug, pin, listed,
+    filename, title, slug, pin, visibility,
     ...published,
     logs: parseLogs(data, yaml, published),
     summary: text(data.summary, 'summary', ''),
-    categories: labels(data.categories, 'categories'),
-    tags: tagPaths(data.tags),
+    categories,
+    tags,
     route: `posts/${slug}/`,
     source: body,
     lineOffset,

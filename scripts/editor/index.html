@@ -18,11 +18,13 @@
   <main class="workspace">
     <aside class="library" aria-label="文章列表">
       <div class="library-tools">
-        <label for="filter">文件</label>
-        <select id="filter" aria-label="文件目录">
+        <label for="filter">可见程度</label>
+        <select id="filter" aria-label="按可见程度筛选">
           <option value="all">全部</option>
-          <option value="posts">文章</option>
-          <option value="drafts">草稿</option>
+          <option value="article">文章区可见</option>
+          <option value="taxonomy">分类/标签可见</option>
+          <option value="link">仅通过链接进入</option>
+          <option value="hidden">无法进入</option>
         </select>
       </div>
       <input id="search" type="search" placeholder="搜索标题或文件名" aria-label="搜索文章" autocomplete="off">
@@ -40,8 +42,7 @@
       <form id="editor" hidden>
         <fieldset id="editing">
           <div class="fields card">
-            <label>文件名<input id="filename" type="text" placeholder="my-post" autocomplete="off" required></label>
-            <label id="folder-field">保存到<select id="folder"><option value="posts">文章</option><option value="drafts">草稿</option></select></label>
+            <label class="wide">文件名<input id="filename" type="text" placeholder="my-post" autocomplete="off" required></label>
           </div>
           <details class="card front" open>
             <summary>文件头</summary>
@@ -50,11 +51,16 @@
                 <label>标题<input id="title" type="text" required></label>
                 <label>发布时间<input id="date" type="text" placeholder="2026-12-05 09:30" required></label>
                 <label>链接名 <span class="hint">留空时，网址随文件名变化</span><input id="slug" type="text" autocomplete="off"></label>
-                <label>置顶权重<input id="pin" type="number" min="0" step="1" required></label>
+                <label>置顶权重 <span class="hint">仅文章区可见时可设置</span><input id="pin" type="number" min="0" step="1" required></label>
+                <label>可见程度 <span class="hint">分类/标签可见需设置相应条目</span><select id="visibility" required>
+                  <option value="article">文章区可见</option>
+                  <option value="taxonomy">分类/标签可见</option>
+                  <option value="link">仅通过链接进入</option>
+                  <option value="hidden">无法进入</option>
+                </select></label>
                 <label class="wide">摘要<textarea id="description" rows="2"></textarea></label>
               </div>
               <div class="checks">
-                <label><input id="listed" type="checkbox"> 在文章列表显示</label>
                 <label><input id="publish-log" type="checkbox"> 生成「发布文章」日志</label>
               </div>
               <div class="front-section">

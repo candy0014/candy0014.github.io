@@ -26,10 +26,11 @@ async function build() {
   const url = route => withBase(base, route.split('/').map(encodeURIComponent).join('/'))
   const posts = await readPosts(join(root, 'content/posts'))
   const now = Date.now()
-  const published = posts.filter(post => post.timestamp <= now)
-  const listed = published.filter(post => post.listed)
-  const categories = buildTaxonomy(listed, 'categories')
-  const tags = buildTaxonomy(listed, 'tags')
+  const published = posts.filter(post => post.timestamp <= now && post.visibility !== 'hidden')
+  const articlePosts = published.filter(post => post.visibility === 'article')
+  const browsablePosts = published.filter(post => post.visibility !== 'link')
+  const categories = buildTaxonomy(browsablePosts, 'categories')
+  const tags = buildTaxonomy(browsablePosts, 'tags')
   const routes = new Set([...walk(categories), ...walk(tags)].map(node => node.route))
   const publicDir = join(root, 'public')
   const katexRoot = dirname(fileURLToPath(import.meta.resolve('katex')))
@@ -57,9 +58,9 @@ async function build() {
   try {
     await cp(publicDir, output, { recursive: true })
     await rename(join(output, 'assets', 'navigation.js'), join(output, 'assets', navigationFile))
-    await writePage('', templates.home(listed, categories, tags))
-    await writePage('posts/', templates.archive(listed, categories))
-    for (const category of categories) await writePage(category.route, templates.archive(listed, categories, category))
+    await writePage('', templates.home(articlePosts, categories, tags))
+    await writePage('posts/', templates.archive(browsablePosts, categories, undefined, articlePosts))
+    for (const category of categories) await writePage(category.route, templates.archive(browsablePosts, categories, category, articlePosts))
     await writePage('tags/', templates.tagIndex(tags))
     for (const node of walk(tags)) await writePage(node.route, templates.tagPage(node, tags))
     for (const post of published) {
@@ -67,7 +68,7 @@ async function build() {
         const rendered = await renderArticle(post, { base, optimizeImage })
         needsKatex ||= rendered.needsKatex
         await writePage(post.route, templates.article(post, rendered))
-        if (post.listed) {
+        if (post.visibility === 'article' || post.visibility === 'taxonomy') {
           searchIndex.push({
             url: url(post.route),
             title: post.title,
